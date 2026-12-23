@@ -1,11 +1,14 @@
 # Al-Mahmood Enterprises website
 
-Static website, no build step. Hosted on GitHub Pages at https://almahmoodgroup1.github.io/
+Live at https://almahmoodgroup1.github.io/
 
-- `index.html`: all text, products and contact details
+**Nayi cheez add karni ho:** `products.js` kholein, pencil (Edit) dabayein, apni category ki list mein naam likhein aur **Commit changes** dabayein. Website 1-2 minute mein khud update ho jati hai.
+
+- `products.js`: all categories, items and the conveyor belt
+- `index.html`: page text, map and contact details
 - `style.css`: colours, fonts and layout
-- `script.js`: the order list and the WhatsApp and email links (phone and email are at the top)
+- `script.js`: order list, search, map and animations
 - `img/`: logo and pictures
-- `fonts/`: Big Shoulders Stencil and Manrope, under the SIL Open Font License
+- `fonts/`: Big Shoulders Stencil, Manrope and Noto Nastaliq Urdu, under the SIL Open Font License
 
-To use your own domain, set it in Settings > Pages > Custom domain, then replace the github.io address in `index.html`, `robots.txt` and `sitemap.xml`.
+Map shapes are based on Natural Earth public domain data.
