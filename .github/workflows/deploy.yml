@@ -1,0 +1,41 @@
+name: Deploy website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.go.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack website zip
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do unzip -oq "$z"; rm "$z"; done
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --cached --quiet || { git commit -m "Update website files"; git push; }
+      - name: Collect site
+        id: site
+        run: |
+          mkdir /tmp/site
+          if [ -f index.html ]; then
+            cp -r index.html 404.html robots.txt sitemap.xml style.css script.js img fonts /tmp/site/
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.site.outputs.ready == 'yes'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+      - if: steps.site.outputs.ready == 'yes'
+        id: go
+        uses: actions/deploy-pages@v4
