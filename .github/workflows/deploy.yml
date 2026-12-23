@@ -29,13 +29,15 @@ jobs:
         run: |
           mkdir /tmp/site
           if [ -f index.html ]; then
-            cp -r index.html 404.html robots.txt sitemap.xml style.css script.js img fonts /tmp/site/
+            cp -r *.html *.txt *.xml *.css *.js img fonts /tmp/site/
             echo "ready=yes" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.site.outputs.ready == 'yes'
         uses: actions/upload-pages-artifact@v3
         with:
           path: /tmp/site
+      - name: Wait for the package
+        run: sleep 20
       - if: steps.site.outputs.ready == 'yes'
         id: go
         uses: actions/deploy-pages@v4
