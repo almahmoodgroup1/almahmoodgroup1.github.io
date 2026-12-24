@@ -10,6 +10,9 @@
     fields.forEach(f => { if (typeof saved[f] === 'string') $(f).value = saved[f]; });
   } catch (e) { /* storage unavailable: the list still works for this visit */ }
 
+  // Lines that start with # in products.js are headings, everything else is an item.
+  const goods = c => c.items.filter(n => n[0] !== '#');
+  const known = new Map(window.PRODUCTS.flatMap(goods).map(n => [n.toLowerCase(), n]));
   const same = (a, b) => a.toLowerCase() === b.toLowerCase();
   const has = name => list.some(x => same(x.name, name));
 
@@ -73,8 +76,7 @@
     const m = name.match(/^(\d[\d,]*)\s+(.{2,})$/);
     const qty = m ? m[1] : '';
     if (m) name = m[2][0].toUpperCase() + m[2].slice(1);
-    const known = window.PRODUCTS.flatMap(c => c.items).find(n => same(n, name));
-    if (known) name = known;
+    name = known.get(name.toLowerCase()) || name;
     const old = list.find(x => same(x.name, name));
     if (!old) { list.push({ name, qty }); fresh = name; }
     else if (qty) old.qty = qty;
@@ -142,7 +144,7 @@
   P.forEach((c, i) => {
     const img = el('img', { src: picture(c), alt: '', loading: 'lazy', width: 1200, height: 900 });
     if (!c.image) img.className = 'nologo';
-    const b = el('button', { type: 'button' }, img, el('span', { textContent: c.name }, el('small', { textContent: c.items.length + ' items' })));
+    const b = el('button', { type: 'button' }, img, el('span', { textContent: c.name }, el('small', { textContent: goods(c).length + ' items' })));
     b.setAttribute('aria-haspopup', 'dialog');
     b.onclick = () => openCat(i);
     $('quilt').append(b);
@@ -165,13 +167,29 @@
   let current = 0;
   function showCat(i) {
     current = (i + P.length) % P.length;
-    const c = P[current], extra = list.filter(x => x.cat === c.name && !c.items.some(n => same(n, x.name))).map(x => x.name);
+    const c = P[current];
     $('cname').textContent = c.name;
     $('cimg').src = picture(c); $('cimg').style.objectFit = c.image ? '' : 'contain';
-    $('citems').replaceChildren(...[...c.items, ...extra].map(chip));
-    $('cown').placeholder = 'Add your own item';
-    $('citems').closest('.in').scrollTop = 0;
+    $('cown').value = ''; $('cown').placeholder = 'Search, or add your own item';
+    fillCat();
+    $('citems').closest('.in').scrollTop = 0; $('citems').closest('.pane').scrollTop = 0;
   }
+  // Shows the category under its headings. Typing in the box narrows it down.
+  function fillCat() {
+    const c = P[current], q = $('cown').value.trim().toLowerCase(), out = [];
+    const mine = list.filter(x => x.cat === c.name && !known.has(x.name.toLowerCase())).map(x => x.name);
+    let head = '', row = null;
+    const put = n => {
+      if (n[0] === '#') { head = n.slice(1).trim(); row = null; return; }
+      if (q && !(n + ' ' + head).toLowerCase().includes(q)) return;
+      if (!row) { if (head) out.push(el('h3', { textContent: head })); out.push(row = el('div', { className: 'chips' })); }
+      row.append(chip(n));
+    };
+    (mine.length ? ['# Added by you', ...mine] : []).concat(c.items).forEach(put);
+    $('citems').replaceChildren(...out);
+    $('cnone').hidden = out.length > 0;
+  }
+  $('cown').oninput = fillCat;
   function openCat(i) { showCat(i); $('cat').showModal(); }
   $('cx').onclick = () => $('cat').close();
   $('cprev').onclick = () => showCat(current - 1);
@@ -183,23 +201,25 @@
     e.preventDefault();
     const name = $('cown').value.trim();
     own($('cown'), $('cadd'));
-    const x = list[list.length - 1];
-    if (name && x) { x.cat = P[current].name; sync(); if (![...$('citems').children].some(b => same(b.dataset.item, x.name))) $('citems').append(chip(x.name)); }
+    const x = name && list.find(y => same(y.name, name.replace(/^\d[\d,]*\s+/, '')));
+    if (x) { x.cat = P[current].name; sync(); }
+    fillCat();
   };
 
   /* ---------- search and A to Z ---------- */
-  const every = P.flatMap(c => c.items.map(name => ({ name, cat: c.name })));
+  const every = P.flatMap(c => goods(c).map(name => ({ name, cat: c.name })));
   let letter = '';
-  function find() {
+  function find(all) {
     const q = $('q').value.trim(), low = q.toLowerCase(), box = $('found');
     document.querySelectorAll('#az button').forEach(b => b.setAttribute('aria-pressed', b.textContent === letter));
     box.hidden = !q && !letter;
     if (box.hidden) return box.replaceChildren();
     const words = low.split(/\s+/), hits = every.filter(x => letter ? x.name[0].toUpperCase() === letter : words.every(w => (x.name + ' ' + x.cat).toLowerCase().includes(w)));
-    const names = [...new Set(hits.map(x => x.name))].sort((a, b) => a.localeCompare(b));
-    const chips = el('div', { className: 'chips' }, ...names.slice(0, 60).map(chip));
+    const names = [...new Set(hits.map(x => x.name))].sort((a, b) => (!letter && b.toLowerCase().includes(low)) - (!letter && a.toLowerCase().includes(low)) || a.localeCompare(b));
+    const chips = el('div', { className: 'chips' }, ...names.slice(0, all === true ? names.length : 60).map(chip));
     if (q && !every.some(x => same(x.name, q))) chips.append(chip(q));
-    box.replaceChildren(el('h3', { textContent: letter ? `Items starting with ${letter}` : names.length ? `${names.length} found for “${q}”` : `“${q}” isn’t listed yet. Add it and we’ll check it for you.` }), chips);
+    box.replaceChildren(el('h3', { textContent: letter ? `${names.length} items starting with ${letter}` : names.length ? `${names.length} found for “${q}”` : `“${q}” isn’t listed yet. Add it and we’ll check it for you.` }), chips);
+    if (names.length > 60 && all !== true) { const more = el('button', { type: 'button', className: 'ctl more', textContent: `Show all ${names.length}` }); more.onclick = () => find(true); box.append(more); }
   }
   for (let i = 65; i < 91; i++) {
     const L = String.fromCharCode(i), b = el('button', { type: 'button', textContent: L });
@@ -221,6 +241,15 @@
   }
   $('beltstop').onclick = () => { const off = $('belt').classList.toggle('off'); $('beltstop').textContent = off ? 'Start belt' : 'Stop belt'; };
   $('beltstop').removeAttribute('aria-pressed');
+
+  /* ---------- warehouse pictures ---------- */
+  {
+    const s = $('slides'), move = d => s.scrollBy({ left: d * (s.firstElementChild.offsetWidth + 20), behavior: calm ? 'auto' : 'smooth' });
+    const ends = () => { $('wprev').disabled = s.scrollLeft < 10; $('wnext').disabled = s.scrollLeft > s.scrollWidth - s.clientWidth - 10; };
+    $('wprev').onclick = () => move(-1); $('wnext').onclick = () => move(1);
+    s.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); move(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); } });
+    s.addEventListener('scroll', ends, { passive: true }); ends();
+  }
 
   /* ---------- headline board ---------- */
   {

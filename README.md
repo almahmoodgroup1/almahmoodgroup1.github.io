@@ -9,6 +9,6 @@ Live at https://almahmoodgroup1.github.io/
 - `style.css`: colours, fonts and layout
 - `script.js`: order list, search, map and animations
 - `img/`: logo and pictures
-- `fonts/`: Big Shoulders Stencil, Manrope and Noto Nastaliq Urdu, under the SIL Open Font License
+- `fonts/`: Big Shoulders Stencil and Manrope, under the SIL Open Font License
 
 Map shapes are based on Natural Earth public domain data.
